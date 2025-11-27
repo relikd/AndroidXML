@@ -95,15 +95,9 @@ public struct Xml_Parser {
 	/// Iterate over whole tree and call `start` and `end` blocks for each element.
 	/// Each `start` block contains the `tag` name and its attribute `(name, value)` pairs.
 	public func iterElements(_ start: (_ startTag: String, _ attributes: AttributesDict) throws -> Void, _ end: (_ endTag: String) throws -> Void) throws {
-		// cache StringPool lookups for faster access
-		var _lookupTable: [StringPoolRef: String] = [:]
+		var pool = stringPool
 		func lookup(_ index: StringPoolRef) -> String {
-			if let cached = _lookupTable[index] {
-				return cached
-			}
-			let val = stringPool.getString(index)
-			_lookupTable[index] = val
-			return val
+			pool.getStringCached(index)
 		}
 		// cache namespace prefix strings
 		var namespaces: [StringPoolRef: String] = [:]
@@ -120,7 +114,7 @@ public struct Xml_Parser {
 				
 			case .XmlStartNamespace:
 				let ns = XmlNamespace(chunk)
-				namespaces[ns.uri] = lookup(ns.prefix)
+				namespaces[ns.uri] = pool.getStringCached(ns.prefix)
 				nsOnNextTag = ns.uri
 				
 			case .XmlEndNamespace:
@@ -131,10 +125,10 @@ public struct Xml_Parser {
 				let elem = XmlStartElement(chunk)
 				let attrs = AttributesDict(elem, stringPool, lookupFn: lookup(_:), namespaces: namespaces, nsNeedsAppend: nsOnNextTag)
 				nsOnNextTag = nil
-				try start(lookup(elem.name), attrs)
+				try start(pool.getStringCached(elem.name), attrs)
 				
 			case .XmlEndElement:
-				try end(lookup(XmlEndElement(chunk).name))
+				try end(pool.getStringCached(XmlEndElement(chunk).name))
 				
 			default:
 				throw AXMLError("Dont know how to handle \(chunk.type) (offset: \(chunk.index(.startOfChunk)))")

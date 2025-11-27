@@ -53,6 +53,7 @@ public struct StringPool {
 		let dataString: Index
 		let dataStyle: Index
 	}
+	private var _lookupTable: [StringPoolRef: String] = [:]
 	
 	init(_ idx: Index, _ bytes: RawBytes) throws {
 		self.init(try ChunkHeader(idx, bytes, expect: .StringPool))
@@ -81,6 +82,9 @@ public struct StringPool {
 	/// Retrieve string for given `StringPoolRef` index
 	public func getString(_ idx: StringPoolRef) -> String {
 		precondition(idx < stringCount, "Index out of bounds for string-pool string[\(idx) > \(stringCount)]")
+		if let cached = _lookupTable[idx] {
+			return cached
+		}
 		let offset = header._bytes.int32(_offset.indicesString + Index(idx) * 4)
 		let dataOffset = _offset.dataString + Index(offset)
 		return flags.contains(.Utf8)
@@ -94,5 +98,16 @@ public struct StringPool {
 		let offset = header._bytes.int32(_offset.indicesStyle + Index(idx) * 4)
 		let dataOffset = _offset.dataStyle + Index(offset)
 		return StringPoolSpan(dataOffset, header._bytes)
+	}
+	
+	/// Performs `getString()` and caches the results in a lookup-table.
+	/// For memory-efficiency you should use this only on keys which are expected to repeat.
+	public mutating func getStringCached(_ index: StringPoolRef) -> String {
+		if let cached = _lookupTable[index] {
+			return cached
+		}
+		let val = self.getString(index)
+		_lookupTable[index] = val
+		return val
 	}
 }
